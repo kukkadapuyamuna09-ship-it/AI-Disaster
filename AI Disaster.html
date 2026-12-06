@@ -1,0 +1,2146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DisasterAI Control Center</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --bg:#050a13;
+    --bg-2:#081120;
+    --panel:rgba(16,27,45,0.72);
+    --panel-solid:#101b2d;
+    --border:rgba(255,255,255,0.07);
+    --border-strong:rgba(255,255,255,0.14);
+    --text:#eef3fa;
+    --muted:#7d90aa;
+    --cyan:#2dd4ec;
+    --violet:#8b6bf2;
+    --red:#ff5470;
+    --orange:#ffab4a;
+    --green:#3ddc97;
+    --shadow:0 20px 40px -20px rgba(0,0,0,0.6);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    font-family:'Inter', system-ui, sans-serif;
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(139,107,242,0.16), transparent),
+      radial-gradient(ellipse 900px 600px at 90% 0%, rgba(45,212,236,0.12), transparent),
+      var(--bg);
+    color:var(--text);
+    display:flex;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,h4{font-family:'Space Grotesk', sans-serif;}
+  ::selection{background:rgba(45,212,236,0.3);}
+
+  .grid-overlay{
+    position:fixed;inset:0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size:42px 42px;
+    pointer-events:none;
+    z-index:0;
+  }
+
+  /* ---------- SIDEBAR ---------- */
+  .sidebar{
+    width:236px;
+    background:linear-gradient(180deg, rgba(12,20,34,0.95), rgba(7,12,22,0.98));
+    border-right:1px solid var(--border);
+    padding:22px 0;
+    flex-shrink:0;
+    display:flex;
+    flex-direction:column;
+    position:relative;
+    z-index:2;
+    backdrop-filter:blur(20px);
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:11px;
+    padding:0 22px 20px 22px;
+    border-bottom:1px solid var(--border);
+    margin-bottom:16px;
+  }
+  .brand-icon{
+    width:38px;height:38px;border-radius:11px;
+    background:conic-gradient(from 180deg, var(--cyan), var(--violet), var(--cyan));
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 0 22px rgba(45,212,236,0.35);
+    flex-shrink:0;
+  }
+  .brand-icon svg{width:19px;height:19px;}
+  .brand-text h1{font-size:16px;letter-spacing:0.2px;}
+  .brand-text p{font-size:10.5px;color:var(--muted);margin-top:1px;}
+
+  .nav-group-label{
+    font-size:10px;
+    color:var(--muted);
+    letter-spacing:0.08em;
+    padding:14px 22px 8px;
+  }
+
+  .nav-btn{
+    display:flex;
+    align-items:center;
+    gap:13px;
+    padding:11px 22px;
+    color:var(--muted);
+    background:none;
+    border:none;
+    text-align:left;
+    font-family:'Inter',sans-serif;
+    font-size:13.5px;
+    font-weight:500;
+    cursor:pointer;
+    width:100%;
+    position:relative;
+    overflow:hidden;
+    transition:color .18s ease, background .18s ease;
+  }
+  .nav-btn::before{
+    content:'';
+    position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;
+    background:linear-gradient(180deg,var(--cyan),var(--violet));
+    transform:scaleY(0);
+    transition:transform .2s ease;
+  }
+  .nav-btn:hover{color:var(--text);background:rgba(255,255,255,0.035);}
+  .nav-btn.active{color:#fff;background:rgba(45,212,236,0.08);}
+  .nav-btn.active::before{transform:scaleY(1);}
+  .nav-icon{width:19px;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+  .nav-icon svg{width:17px;height:17px;}
+  .badge{
+    margin-left:auto;
+    background:var(--red);
+    color:#fff;
+    font-size:10px;
+    font-weight:700;
+    padding:1px 7px;
+    border-radius:10px;
+    box-shadow:0 0 10px rgba(255,84,112,0.6);
+  }
+
+  .sidebar-foot{
+    margin-top:auto;
+    padding:16px 22px 0;
+    border-top:1px solid var(--border);
+    font-size:11px;
+    color:var(--muted);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .pulse-dot{
+    width:7px;height:7px;border-radius:50%;background:var(--green);
+    box-shadow:0 0 0 0 rgba(61,220,151,0.6);
+    animation:pulse 2s infinite;
+  }
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(61,220,151,0.55);}
+    70%{box-shadow:0 0 0 8px rgba(61,220,151,0);}
+    100%{box-shadow:0 0 0 0 rgba(61,220,151,0);}
+  }
+
+  /* ---------- MAIN ---------- */
+  .main{
+    flex:1;
+    padding:26px 32px 40px;
+    overflow-y:auto;
+    position:relative;
+    z-index:1;
+    width:100%;
+    max-width:none;
+  }
+  .top-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    margin-bottom:22px;
+    flex-wrap:wrap;
+    gap:16px;
+  }
+  .top-header h2{font-size:23px;font-weight:600;letter-spacing:-0.2px;}
+  .top-header p{color:var(--muted);font-size:12.5px;margin-top:4px;}
+  .live-tag{
+    display:flex;align-items:center;gap:7px;
+    font-size:11px;color:var(--green);
+    background:rgba(61,220,151,0.09);
+    border:1px solid rgba(61,220,151,0.25);
+    padding:6px 12px;border-radius:20px;
+  }
+
+  .top-row{
+    display:grid;
+    grid-template-columns:1.1fr 1.4fr;
+    gap:18px;
+    margin-bottom:20px;
+  }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:18px 20px;
+    box-shadow:var(--shadow);
+    backdrop-filter:blur(14px);
+    transition:border-color .2s ease;
+  }
+  .card:hover{border-color:var(--border-strong);}
+  .card-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:14px;
+  }
+  .card-head h3{font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:8px;color:#dce6f2;}
+  .card-head span.link{font-size:11.5px;color:var(--cyan);cursor:pointer;font-weight:500;}
+  .card-head span.link:hover{text-decoration:underline;}
+
+  .weather-body{display:flex;align-items:center;gap:20px;}
+  .weather-icon-stage{width:60px;height:60px;flex-shrink:0;}
+  .weather-icon-stage svg{width:100%;height:100%;overflow:visible;}
+  .weather-temp{font-size:38px;font-weight:700;font-family:'Space Grotesk',sans-serif;background:linear-gradient(135deg,#fff,#9fd8ff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .weather-meta{color:var(--muted);font-size:12px;line-height:1.7;}
+  .weather-meta b{color:var(--text);font-weight:600;}
+
+  /* rain */
+  .raindrop-line{stroke:#5fc9ff;stroke-width:2.4;stroke-linecap:round;opacity:0;animation:dropFall 1.1s linear infinite;}
+  @keyframes dropFall{
+    0%{opacity:0;transform:translateY(-6px);}
+    20%{opacity:1;}
+    75%{opacity:1;}
+    100%{opacity:0;transform:translateY(9px);}
+  }
+  /* sun */
+  .sun-rays{stroke:#ffcf4d;stroke-width:2.6;stroke-linecap:round;transform-origin:30px 30px;animation:sunSpin 14s linear infinite;}
+  @keyframes sunSpin{to{transform:rotate(360deg);}}
+  .sun-core{transform-origin:30px 30px;animation:sunPulse 2.6s ease-in-out infinite;}
+  @keyframes sunPulse{
+    0%,100%{filter:drop-shadow(0 0 3px rgba(255,190,60,.45));}
+    50%{filter:drop-shadow(0 0 9px rgba(255,190,60,.85));}
+  }
+  /* cloud */
+  .cloud-drift{animation:cloudFloat 4s ease-in-out infinite;transform-origin:center;}
+  @keyframes cloudFloat{0%,100%{transform:translateX(0);}50%{transform:translateX(2.5px);}}
+
+  .weather-toggle{display:flex;gap:6px;margin-top:14px;}
+  .wt-pill{
+    display:flex;align-items:center;gap:5px;
+    font-size:11px;font-weight:600;
+    padding:6px 11px;border-radius:20px;
+    background:rgba(255,255,255,0.04);
+    border:1px solid var(--border);
+    color:var(--muted);
+    cursor:pointer;
+    transition:background .15s ease,color .15s ease,border-color .15s ease;
+  }
+  .wt-pill:hover{color:var(--text);}
+  .wt-pill.active{background:rgba(45,212,236,0.12);border-color:rgba(45,212,236,0.4);color:var(--cyan);}
+
+  .alert-item{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    padding:9px 0;
+    border-bottom:1px solid var(--border);
+    font-size:12.5px;
+    gap:10px;
+  }
+  .alert-item:last-child{border-bottom:none;padding-bottom:0;}
+  .alert-item:first-child{padding-top:0;}
+  .alert-left{display:flex;gap:11px;}
+  .dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex-shrink:0;}
+  .dot.red{background:var(--red);box-shadow:0 0 8px rgba(255,84,112,0.7);}
+  .dot.orange{background:var(--orange);box-shadow:0 0 8px rgba(255,171,74,0.5);}
+  .dot.green{background:var(--green);box-shadow:0 0 8px rgba(61,220,151,0.5);}
+  .alert-title{font-weight:600;color:var(--text);}
+  .alert-sub{color:var(--muted);font-size:11px;margin-top:1px;}
+  .tag{
+    font-size:10px;
+    font-weight:700;
+    padding:2px 9px;
+    border-radius:10px;
+    height:fit-content;
+    flex-shrink:0;
+    letter-spacing:0.02em;
+  }
+  .tag.critical{background:rgba(255,84,112,0.14);color:var(--red);}
+  .tag.high{background:rgba(255,171,74,0.14);color:var(--orange);}
+  .tag.low{background:rgba(61,220,151,0.14);color:var(--green);}
+
+  .content-area{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:14px;
+    min-height:380px;
+    padding:26px;
+    box-shadow:var(--shadow);
+    backdrop-filter:blur(14px);
+    animation:fadeIn .35s ease;
+  }
+  @keyframes fadeIn{
+    from{opacity:0;transform:translateY(6px);}
+    to{opacity:1;transform:translateY(0);}
+  }
+
+  .empty-state{
+    height:320px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    color:var(--muted);
+    text-align:center;
+    gap:10px;
+  }
+  .empty-state .big-icon{
+    width:60px;height:60px;border-radius:16px;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(45,212,236,0.08);
+    border:1px solid rgba(45,212,236,0.2);
+    margin-bottom:6px;
+  }
+  .empty-state .big-icon svg{width:26px;height:26px;stroke:var(--cyan);}
+  .empty-state h3{color:var(--text);font-size:16px;}
+  .empty-state p{font-size:12.5px;max-width:340px;line-height:1.6;}
+
+  .section-title{
+    font-size:16px;
+    font-weight:600;
+    margin-bottom:16px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    color:#f2f6fb;
+  }
+
+  .grid-cards{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+    gap:14px;
+  }
+  .info-card{
+    background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0));
+    border:1px solid var(--border);
+    border-radius:11px;
+    padding:15px 16px;
+    transition:transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+  }
+  .info-card:hover{
+    transform:translateY(-3px);
+    border-color:var(--border-strong);
+    box-shadow:0 14px 26px -14px rgba(0,0,0,0.6);
+  }
+  .info-card .row{
+    display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;
+  }
+  .info-card h4{font-size:13.5px;font-weight:600;}
+  .info-card .sub{font-size:11.5px;color:var(--muted);margin-bottom:6px;}
+  .status-pill{
+    font-size:10.5px;padding:2px 10px;border-radius:10px;font-weight:700;flex-shrink:0;
+  }
+  .status-available{background:rgba(61,220,151,0.14);color:var(--green);}
+  .status-limited{background:rgba(255,171,74,0.14);color:var(--orange);}
+  .status-full{background:rgba(255,84,112,0.14);color:var(--red);}
+  .bar-bg{height:5px;background:rgba(255,255,255,0.06);border-radius:4px;overflow:hidden;margin-top:8px;}
+  .bar-fill{height:100%;background:linear-gradient(90deg,var(--cyan),var(--violet));border-radius:4px;}
+
+  .stat-row{display:flex;gap:14px;margin-bottom:22px;flex-wrap:wrap;}
+  .stat-box{
+    flex:1;min-width:150px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0));
+    border:1px solid var(--border);
+    border-radius:11px;
+    padding:15px 17px;
+  }
+  .stat-box .n{font-size:24px;font-weight:700;font-family:'Space Grotesk',sans-serif;}
+  .stat-box .l{font-size:11.5px;color:var(--muted);margin-top:2px;}
+
+  .ripple{
+    position:absolute;
+    border-radius:50%;
+    background:rgba(45,212,236,0.35);
+    transform:scale(0);
+    animation:ripple-anim .5s ease-out;
+    pointer-events:none;
+  }
+  @keyframes ripple-anim{
+    to{transform:scale(3);opacity:0;}
+  }
+
+  /* ---------- MAP WIDGET ---------- */
+  .map-wrap{
+    position:relative;
+    border-radius:12px;
+    overflow:hidden;
+    border:1px solid var(--border);
+    background:#0b1524;
+  }
+  .map-svg{width:100%;height:auto;display:block;}
+  .map-controls{
+    position:absolute;top:14px;right:14px;
+    display:flex;flex-direction:column;gap:6px;
+  }
+  .map-btn{
+    width:30px;height:30px;border-radius:8px;
+    background:rgba(10,18,30,0.85);
+    border:1px solid var(--border-strong);
+    color:var(--text);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;font-size:15px;font-weight:600;
+    transition:background .15s ease;
+  }
+  .map-btn:hover{background:rgba(45,212,236,0.15);}
+  .map-legend{
+    display:flex;gap:16px;flex-wrap:wrap;
+    padding:11px 16px;
+    font-size:11px;color:var(--muted);
+    border-top:1px solid var(--border);
+    background:rgba(255,255,255,0.02);
+  }
+  .legend-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:middle;}
+
+  /* ---------- REAL MAP (Leaflet) ---------- */
+  .leaflet-map-el{
+    height:420px;width:100%;
+    background:#2b3a2f;
+  }
+  .leaflet-container{
+    font-family:'Roboto','Inter',sans-serif;
+    background:#2b3a2f;
+  }
+  .leaflet-control-attribution{
+    background:rgba(255,255,255,0.85) !important;
+    color:#5f6368 !important;
+    font-size:9.5px !important;
+  }
+  .leaflet-control-attribution a{color:#1a73e8 !important;}
+  .lm-pin{
+    width:26px;height:26px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:13px;color:#fff;
+    border:2.5px solid #fff;
+    box-shadow:0 2px 6px rgba(0,0,0,0.35);
+    position:relative;
+  }
+  .lm-pulse{
+    position:absolute;inset:-7px;border-radius:50%;
+    opacity:.55;
+    animation:lmPulse 2s infinite;
+  }
+  @keyframes lmPulse{
+    0%{transform:scale(.5);opacity:.55;}
+    100%{transform:scale(1.9);opacity:0;}
+  }
+
+  .map-filter-bar{
+    display:flex;gap:8px;flex-wrap:wrap;
+    margin-bottom:12px;
+  }
+  .filter-pill{
+    display:flex;align-items:center;gap:6px;
+    padding:7px 14px;border-radius:20px;
+    background:rgba(255,255,255,0.04);
+    border:1px solid var(--border);
+    color:var(--muted);
+    font-size:12px;font-weight:600;
+    cursor:pointer;
+    transition:background .15s ease,color .15s ease,border-color .15s ease;
+    white-space:nowrap;
+  }
+  .filter-pill:hover{color:var(--text);}
+  .filter-pill.active{background:rgba(45,212,236,0.14);border-color:rgba(45,212,236,0.4);color:var(--cyan);}
+
+  .lm-controls-left{
+    position:absolute;top:14px;left:14px;z-index:1000;
+    display:flex;flex-direction:column;gap:8px;
+  }
+  .lm-ctrl-btn{
+    width:34px;height:34px;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;font-size:16px;font-weight:600;
+    color:#3c4043;
+    transition:background .15s ease;
+  }
+  .lm-ctrl-group{
+    background:#fff;border-radius:8px;overflow:hidden;
+    box-shadow:0 1px 4px rgba(0,0,0,.35);
+  }
+  .lm-ctrl-group .lm-ctrl-btn:first-child{border-bottom:1px solid #e8e8e8;}
+  .lm-ctrl-group .lm-ctrl-btn:hover, .lm-controls-left > .lm-ctrl-btn:hover{background:#f1f3f4;}
+  .lm-controls-left > .lm-ctrl-btn{
+    background:#fff;border-radius:8px;
+    box-shadow:0 1px 4px rgba(0,0,0,.35);
+  }
+
+  .lm-label-pin{
+    display:flex;align-items:center;gap:8px;
+    background:#ffffff;
+    border:none;
+    border-radius:24px;
+    padding:5px 13px 5px 5px;
+    box-shadow:0 2px 8px rgba(0,0,0,.28);
+    white-space:nowrap;
+  }
+  .lm-label-icon{
+    width:26px;height:26px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:13px;color:#fff;flex-shrink:0;
+    border:2px solid #fff;
+    box-shadow:0 0 0 1px rgba(0,0,0,.08);
+  }
+  .lm-label-text b{display:block;font-size:11.5px;color:#202124;font-weight:700;line-height:1.25;}
+  .lm-label-text span{display:block;font-size:10px;color:#5f6368;}
+
+  .zone-blob-fire, .zone-blob-flood{ filter: blur(9px); }
+
+  @keyframes zonePulse{
+    0%,100%{opacity:.55;}
+    50%{opacity:.9;}
+  }
+  .zone-fire{animation:zonePulse 2.2s ease-in-out infinite;}
+  .zone-flood{animation:zonePulse 3s ease-in-out infinite;}
+
+  .route-line{
+    stroke-dasharray:11 9;
+    animation:dashMove 1s linear infinite;
+  }
+  @keyframes dashMove{ to{ stroke-dashoffset:-40; } }
+
+  .incident-list{margin-top:18px;display:flex;flex-direction:column;gap:10px;}
+  .incident-row{
+    display:flex;align-items:center;justify-content:space-between;
+    background:rgba(255,255,255,0.03);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:12px 15px;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .incident-row .info{display:flex;gap:12px;align-items:center;}
+  .incident-row .sw{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+  .incident-row h4{font-size:13px;font-weight:600;}
+  .incident-row .sub{font-size:11px;color:var(--muted);margin-top:2px;}
+  .locate-btn{
+    display:flex;align-items:center;gap:6px;
+    background:rgba(45,212,236,0.1);
+    border:1px solid rgba(45,212,236,0.3);
+    color:var(--cyan);
+    font-size:11.5px;font-weight:600;
+    padding:7px 13px;border-radius:8px;
+    cursor:pointer;
+    transition:background .15s ease;
+    white-space:nowrap;
+  }
+  .locate-btn:hover{background:rgba(45,212,236,0.2);}
+
+  .route-info{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:12px;
+    margin-top:16px;
+  }
+  .route-stat{
+    background:rgba(255,255,255,0.03);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:13px 15px;
+  }
+  .route-stat .l{font-size:10.5px;color:var(--muted);margin-bottom:4px;}
+  .route-stat .v{font-size:16px;font-weight:700;font-family:'Space Grotesk',sans-serif;}
+  .nav-cta{
+    margin-top:16px;
+    width:100%;
+    background:linear-gradient(90deg,var(--cyan),var(--violet));
+    color:#04121c;
+    border:none;
+    padding:13px;
+    border-radius:10px;
+    font-size:13.5px;
+    font-weight:700;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    transition:opacity .15s ease;
+  }
+  .nav-cta:hover{opacity:.9;}
+  .route-path-label{font-size:12px;color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .route-path-label b{color:var(--text);}
+  @media (max-width:700px){ .route-info{grid-template-columns:repeat(2,1fr);} }
+
+  ::-webkit-scrollbar{width:9px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:10px;}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,0.18);}
+
+  @media (max-width:900px){
+    .top-row{grid-template-columns:1fr;}
+    .sidebar{width:76px;}
+    .brand-text, .nav-btn span:not(.nav-icon):not(.badge), .sidebar-foot span:not(.pulse-dot){display:none;}
+    .nav-btn{justify-content:center;padding:13px 0;}
+    .brand{justify-content:center;padding-bottom:16px;}
+  }
+  .info-card{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:18px;
+  display:flex;
+  align-items:center;
+  gap:14px;
+}
+
+.info-icon{
+  width:42px;
+  height:42px;
+  border-radius:10px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:rgba(255,255,255,.06);
+  font-size:20px;
+}
+
+.info-card b{
+  display:block;
+  font-size:14px;
+  margin-bottom:5px;
+}
+
+.info-card span{
+display:block;
+color:var(--muted);
+font-size:12px;
+}
+
+.info-card .status-available{
+color:var(--green);
+}
+
+.info-card .status-limited{
+color:var(--orange);
+}
+
+.info-card .status-full{
+color:var(--red);
+}
+
+.alert-list{
+  padding:8px 18px 18px;
+}
+
+.alert-item{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:12px 0;
+  border-bottom:1px solid var(--border);
+}
+
+.alert-item:last-child{
+  border-bottom:none;
+}
+
+.alert-icon{
+  width:34px;
+  height:34px;
+  border-radius:9px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:rgba(255,255,255,.06);
+}
+
+.alert-item b{
+  display:block;
+  font-size:13px;
+}
+
+.alert-item span{
+  display:block;
+  color:var(--muted);
+  font-size:11px;
+  margin-top:3px;
+}
+.status-pill{
+  cursor:pointer;
+  transition:transform .15s ease, filter .15s ease;
+}
+
+.status-pill:hover{
+  transform:scale(1.06);
+  filter:brightness(1.25);
+}
+
+.hospital-modal{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.65);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  z-index:9999;
+  backdrop-filter:blur(6px);
+}
+
+.hospital-modal-box{
+  width:min(500px,90%);
+  background:#101b2d;
+  border:1px solid var(--border-strong);
+  border-radius:16px;
+  padding:24px;
+  box-shadow:0 25px 60px rgba(0,0,0,.6);
+}
+
+.hospital-modal-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:18px;
+}
+
+.hospital-modal-head h3{
+  font-size:19px;
+}
+
+.hospital-close{
+  background:none;
+  border:none;
+  color:var(--muted);
+  font-size:24px;
+  cursor:pointer;
+}
+
+.hospital-detail{
+  display:flex;
+  justify-content:space-between;
+  padding:12px 0;
+  border-bottom:1px solid var(--border);
+  font-size:13px;
+}
+
+.hospital-detail span{
+  color:var(--muted);
+}
+
+.hospital-detail b{
+  color:var(--text);
+}
+
+.hospital-status{
+  margin:18px 0;
+  padding:10px;
+  border-radius:9px;
+  text-align:center;
+  font-weight:700;
+}
+.incident-popup {
+    min-width: 220px;
+    font-family: Inter, sans-serif;
+}
+
+.incident-popup h3 {
+    margin: 5px 0 10px;
+    font-size: 16px;
+}
+
+.incident-popup p {
+    margin: 6px 0;
+    font-size: 12px;
+}
+
+.popup-icon {
+    font-size: 28px;
+}
+
+.popup-critical {
+    font-weight: 700;
+}
+</style>
+</head>
+<body>
+
+<div class="grid-overlay"></div>
+
+<div class="sidebar">
+  <div class="brand">
+    <div class="brand-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#04121c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 3.8 8.7 9 10 5.2-1.3 9-5 9-10V6l-9-4Z"/><path d="M9 12l2 2 4-4"/></svg>
+    </div>
+    <div class="brand-text">
+      <h1>DisasterAI</h1>
+      <p>Control Center</p>
+    </div>
+  </div>
+
+  <div class="nav-group-label">MONITOR</div>
+  <button class="nav-btn active" data-view="dashboard">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>
+    <span>Dashboard</span>
+  </button>
+  <button class="nav-btn" data-view="sos">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16" r="0.5" fill="currentColor"/></svg></span>
+    <span>SOS Alerts</span>
+    <span class="badge">5</span>
+  </button>
+  <button class="nav-btn" data-view="risk">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4"/><circle cx="12" cy="17" r="0.4" fill="currentColor"/></svg></span>
+    <span>Risk Areas</span>
+  </button>
+
+  <div class="nav-group-label">NAVIGATE</div>
+  <button class="nav-btn" data-view="map">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 20l-6-2V4l6 2 6-2 6 2v14l-6-2-6 2Z"/><path d="M9 6v14M15 4v14"/></svg></span>
+    <span>Map</span>
+  </button>
+  <button class="nav-btn" data-view="saferoute">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8 6h7a3 3 0 0 1 3 3v0a3 3 0 0 1-3 3H9a3 3 0 0 0-3 3v0a3 3 0 0 0 3 3h7"/></svg></span>
+    <span>Safe Route</span>
+  </button>
+
+  <div class="nav-group-label">RESOURCES</div>
+  <button class="nav-btn" data-view="hospitals">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M12 8v8M8 12h8"/></svg></span>
+    <span>Hospitals</span>
+  </button>
+  <button class="nav-btn" data-view="shelters">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg></span>
+    <span>Shelters</span>
+  </button>
+  <button class="nav-btn" data-view="teams">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1" y="7" width="15" height="10" rx="1.5"/><path d="M16 10h4l3 3v4h-7"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg></span>
+    <span>Response Teams</span>
+  </button>
+
+  <div class="nav-group-label">COMMUNITY</div>
+  <button class="nav-btn" data-view="reports">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h6l4 4v14H5V3Z"/><path d="M9 12h6M9 16h6M9 8h3"/></svg></span>
+    <span>Citizen Reports</span>
+  </button>
+
+  <div class="sidebar-foot">
+    <div class="pulse-dot"></div>
+    <span>All systems operational</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <div class="top-header">
+    <div>
+      <h2 id="page-title">Dashboard Overview</h2>
+      <p id="page-sub">Real-time monitoring, prediction and response</p>
+    </div>
+    <div class="live-tag">
+      <div class="pulse-dot"></div> LIVE
+    </div>
+  </div>
+
+  <div class="top-row">
+    <div class="card">
+      <div class="card-head">
+        <h3>🌦️ Weather — Hyderabad</h3>
+        <span class="link">Forecast →</span>
+      </div>
+      <div class="weather-body">
+        <div class="weather-icon-stage" id="weather-icon-stage"></div>
+        <div>
+          <div class="weather-temp" id="weather-temp">28°C</div>
+        </div>
+        <div class="weather-meta" id="weather-meta">
+          <b id="weather-label">Light rain</b> · <span id="weather-meta-line">Humidity 82% · Wind 18 km/h · Rainfall (3h) 12mm</span><br>
+          <span id="weather-note">Heavy rain expected in next 6 hours</span>
+        </div>
+      </div>
+      <div class="weather-toggle">
+        <div class="wt-pill active" data-cond="rain" onclick="setWeather('rain')">🌧️ Rain</div>
+        <div class="wt-pill" data-cond="sunny" onclick="setWeather('sunny')">☀️ Sunny</div>
+        <div class="wt-pill" data-cond="cloudy" onclick="setWeather('cloudy')">☁️ Cloudy</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>🔔 Emergency Alerts & Notifications</h3>
+        <span class="link">View all →</span>
+      </div>
+      <div class="alert-item">
+        <div class="alert-left">
+          <div class="dot red"></div>
+          <div>
+            <div class="alert-title">Fire Alert — Zone B, Industrial Area</div>
+            <div class="alert-sub">Evacuate immediately. Follow safe route. · 10:24 AM</div>
+          </div>
+        </div>
+        <span class="tag critical">Critical</span>
+      </div>
+      <div class="alert-item">
+        <div class="alert-left">
+          <div class="dot orange"></div>
+          <div>
+            <div class="alert-title">Flood Warning — Zone A, Riverside</div>
+            <div class="alert-sub">Water level rising, high risk in 2 hrs · 09:45 AM</div>
+          </div>
+        </div>
+        <span class="tag high">High</span>
+      </div>
+      <div class="alert-item">
+        <div class="alert-left">
+          <div class="dot green"></div>
+          <div>
+            <div class="alert-title">Power restoration — Zone C</div>
+            <div class="alert-sub">Expected within 6 hours · 07:15 AM</div>
+          </div>
+        </div>
+        <span class="tag low">Low</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="content-area" id="content-area"></div>
+
+</div>
+
+<script>
+  const titleEl = document.getElementById('page-title');
+  const subEl = document.getElementById('page-sub');
+  const content = document.getElementById('content-area');
+  const buttons = document.querySelectorAll('.nav-btn');
+
+  const emptyIconSVG = `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>`;
+
+  const views = {
+    dashboard: {
+  title: "Dashboard Overview",
+  sub: "Real-time monitoring, prediction and response",
+  render: () => `
+    <div class="stat-row">
+      <div class="stat-box">
+        <div class="n">27</div>
+        <div class="l">Active Emergencies</div>
+      </div>
+
+      <div class="stat-box">
+        <div class="n" style="color:var(--red)">12</div>
+        <div class="l">Critical Alerts</div>
+      </div>
+
+      <div class="stat-box">
+        <div class="n" style="color:var(--green)">18</div>
+        <div class="l">People Rescued</div>
+      </div>
+
+      <div class="stat-box">
+        <div class="n" style="color:var(--cyan)">8</div>
+        <div class="l">Response Teams</div>
+      </div>
+    </div>
+
+    <div class="top-row">
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Current Risk Status</div>
+            <div class="panel-sub">Disaster risk overview</div>
+          </div>
+          <span class="status-pill high">HIGH</span>
+        </div>
+
+        <div style="padding:20px">
+          <div style="font-size:32px;font-weight:700;color:var(--orange)">
+            72%
+          </div>
+
+          <div style="margin-top:8px;color:var(--muted);font-size:13px">
+            Overall disaster risk in monitored areas
+          </div>
+
+          <div class="progress" style="margin-top:16px">
+            <div class="progress-fill" style="width:72%;background:var(--orange)"></div>
+          </div>
+
+          <div style="margin-top:14px;font-size:13px;color:var(--text)">
+            ⚠️ Heavy rainfall and flood risk detected
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Recent Emergency Alerts</div>
+            <div class="panel-sub">Latest detected incidents</div>
+          </div>
+        </div>
+
+        <div class="alert-list">
+
+          <div class="alert-item critical">
+            <div class="alert-icon">🔥</div>
+            <div>
+              <b>Fire Emergency</b>
+              <span>Industrial Area · 10 min ago</span>
+            </div>
+          </div>
+
+          <div class="alert-item high">
+            <div class="alert-icon">🌊</div>
+            <div>
+              <b>Flood Warning</b>
+              <span>Riverside Zone · 25 min ago</span>
+            </div>
+          </div>
+
+          <div class="alert-item medium">
+            <div class="alert-icon">🚧</div>
+            <div>
+              <b>Road Blockage</b>
+              <span>Main Road, Zone B · 40 min ago</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+    <div class="section-title">System Overview</div>
+
+    <div class="grid-cards">
+
+      <div class="info-card">
+        <div class="info-icon">🌧️</div>
+        <div>
+          <b>Weather</b>
+          <span>Light rain · 28°C</span>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <div class="info-icon">🏥</div>
+        <div>
+          <b>Hospitals</b>
+          <span>3 facilities available</span>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <div class="info-icon">🏠</div>
+        <div>
+          <b>Shelters</b>
+          <span>Available capacity: 64%</span>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <div class="info-icon">🚑</div>
+        <div>
+          <b>Response Teams</b>
+          <span>5 teams available</span>
+        </div>
+      </div>
+
+    </div>`
+},
+    sos: {
+      title: "SOS Alerts",
+      sub: "Active distress signals requiring response",
+      render: () => `
+        <div class="stat-row">
+          <div class="stat-box"><div class="n">27</div><div class="l">Total SOS Requests</div></div>
+          <div class="stat-box"><div class="n" style="color:var(--red)">12</div><div class="l">Critical</div></div>
+          <div class="stat-box"><div class="n" style="color:var(--orange)">9</div><div class="l">High Priority</div></div>
+          <div class="stat-box"><div class="n" style="color:var(--green)">6</div><div class="l">Dispatched</div></div>
+        </div>
+        <div class="section-title">Active Requests</div>
+        <div class="grid-cards">
+          ${sosCard("Zone B - Industrial Area","Trapped near warehouse fire","Critical","10:24 AM")}
+          ${sosCard("Zone A - Riverside","Family stranded, rising water","High","09:50 AM")}
+          ${sosCard("Old Bus Stand","Missing person reported","Medium","08:45 AM")}
+          ${sosCard("Main Road, Zone B","Road blockage, injured nearby","High","09:20 AM")}
+        </div>`
+    },
+    hospitals: {
+      title: "Hospitals",
+      sub: "Bed availability and emergency capacity",
+      render: () => `
+        <div class="section-title">Hospital Availability</div>
+        <div class="grid-cards">
+          ${hospitalCard("City Hospital","42 beds · 9 ICU · 4 ambulances","Available",70)}
+          ${hospitalCard("Govt Hospital","15 beds · 2 ICU · 1 ambulance","Limited",40)}
+          ${hospitalCard("Emergency Care Center","0 beds · 0 ICU · 0 ambulances","Full",100)}
+          ${hospitalCard("Apollo Hospital","60 beds · 12 ICU · 4 ambulances","Available",60)}
+        </div>`
+    },
+    shelters: {
+      title: "Shelters",
+      sub: "Capacity and occupancy across all shelters",
+      render: () => `
+        <div class="section-title">Shelter Capacity</div>
+        <div class="grid-cards">
+          ${shelterCard("S-03 (School)","180 / 500","Available",36)}
+          ${shelterCard("S-07 (Community Hall)","45 / 300","Available",15)}
+          ${shelterCard("S-02 (College)","120 / 200","Almost Full",60)}
+          ${shelterCard("S-04 (Stadium)","400 / 400","Full",100)}
+        </div>`
+    },
+    risk: {
+  title: "Risk Areas",
+  sub: "Zones currently flagged as high risk",
+  render: () => `
+    <div class="stat-row">
+      <div class="stat-box">
+        <div class="n">4</div>
+        <div class="l">Active Disasters</div>
+      </div>
+
+      <div class="stat-box">
+        <div class="n" style="color:var(--red)">2</div>
+        <div class="l">Critical Risk Areas</div>
+      </div>
+
+      <div class="stat-box">
+        <div class="n" style="color:var(--orange)">3</div>
+        <div class="l">High Risk Areas</div>
+      </div>
+
+      <div class="stat-box">
+        <div class="n" style="color:var(--green)">2</div>
+        <div class="l">Safe Areas</div>
+      </div>
+    </div>
+
+    <div class="section-title">Current Risk Zones</div>
+
+    <div class="grid-cards">
+
+      ${riskCard(
+        "Zone B - Industrial Area",
+        "🔥 Fire · Probability 78%",
+        "Critical"
+      )}
+
+      ${riskCard(
+        "Zone A - Riverside",
+        "🌊 Flood · Water rising",
+        "High"
+      )}
+
+      ${riskCard(
+        "Coastal Region",
+        "🌀 Cyclone · Strong winds",
+        "High"
+      )}
+
+      ${riskCard(
+        "Old Bus Stand",
+        "🚧 Road blockage · Probability 52%",
+        "Medium"
+      )}
+
+    </div>
+
+    <div class="section-title">Risk Recommendations</div>
+
+    <div class="grid-cards">
+
+      <div class="info-card">
+        <div class="info-icon">🚨</div>
+        <div>
+          <b>Zone B</b>
+          <span>Immediate evacuation recommended</span>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <div class="info-icon">🌊</div>
+        <div>
+          <b>Zone A</b>
+          <span>Move residents to nearby shelters</span>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <div class="info-icon">📢</div>
+        <div>
+          <b>Coastal Region</b>
+          <span>Issue early warning notifications</span>
+        </div>
+      </div>
+
+    </div>`
+},
+    map: {
+      title: "Live Incident Map",
+      sub: "Real-time hazard zones and marker locations",
+      render: () => `
+        ${mapContainerHTML(false)}
+        <div class="section-title" style="margin-top:20px;">Active Incidents</div>
+        <div class="incident-list">
+          ${incidentRow("Fire — Zone B, Industrial Area","Critical · Evacuate immediately",'var(--red)',17.4435,78.3772)}
+          ${incidentRow("Flood — Zone A, Riverside","High · Water level rising",'var(--cyan)',17.3850,78.4867)}
+          ${incidentRow("Shelter S-03 (School)","Safe zone · 180/500 occupied",'var(--green)',17.4400,78.3489)}
+        </div>`
+    },
+    saferoute: {
+      title: "Safe Route",
+      sub: "Fastest path away from the incident, toward the nearest shelter",
+      render: () => `
+        <div class="route-path-label">From <b>Your location</b> → To <b>Shelter S-03 (School)</b> — avoiding Fire &amp; Flood zones</div>
+        ${mapContainerHTML(true)}
+        <div class="route-info">
+
+    <div class="route-stat">
+        <div class="l">Distance</div>
+        <div class="v" id="route-distance">Calculating...</div>
+    </div>
+
+    <div class="route-stat">
+        <div class="l">ETA (driving)</div>
+        <div class="v" id="route-eta">Calculating...</div>
+    </div>
+
+    <div class="route-stat">
+        <div class="l">Safety score</div>
+        <div class="v" style="color:var(--green)">96%</div>
+    </div>
+
+    <div class="route-stat">
+        <div class="l">Hazards avoided</div>
+        <div class="v">2</div>
+    </div>
+
+</div>
+          <div class="route-stat"><div class="l">Safety score</div><div class="v" style="color:var(--green)">96%</div></div>
+          <div class="route-stat"><div class="l">Hazards avoided</div><div class="v">2</div></div>
+        </div>
+        <button class="nav-cta" onclick="startNavigation(17.4400,78.3489)">🧭 Start Navigation</button>`
+    },
+    reports: {
+      title: "Citizen Reports",
+      sub: "Reports submitted by residents in affected areas",
+      render: () => `
+        <div class="section-title">Recent Reports</div>
+        <div class="grid-cards">
+          ${reportCard("Flooded road","Near Lakshmi Nagar","High","10:12 AM")}
+          ${reportCard("Fire near building","Industrial area","Critical","09:50 AM")}
+          ${reportCard("Road blockage","Main road, Zone B","Medium","09:20 AM")}
+          ${reportCard("Missing person","Near old bus stand","Medium","08:45 AM")}
+        </div>`
+    },
+    teams: {
+      title: "Response Teams",
+      sub: "Dispatch status of emergency response units",
+      render: () => `
+        <div class="section-title">Team Status</div>
+        <div class="grid-cards">
+          ${teamCard("Fire Unit 1","Zone B — en route","Limited")}
+          ${teamCard("Ambulance 3","City Hospital — standby","Available")}
+          ${teamCard("Rescue Boat 2","Zone A — active","Limited")}
+          ${teamCard("Medical Team 5","Shelter S-03","Available")}
+        </div>`
+    }
+  };
+
+  function sosCard(title, desc, level, time){
+    const tagClass = level === "Critical" ? "critical" : level === "High" ? "high" : "low";
+    return `<div class="info-card">
+      <div class="row"><h4>${title}</h4><span class="tag ${tagClass}">${level}</span></div>
+      <div class="sub">${desc}</div>
+      <div class="sub">🕒 ${time}</div>
+    </div>`;
+  }
+  function hospitalCard(name, meta, status, pct){
+  const cls = status === "Available" ? "status-available" : status === "Limited" ? "status-limited" : "status-full";
+
+  return `<div class="info-card">
+    <div class="row">
+      <h4>${name}</h4>
+      <span class="status-pill ${cls}" onclick="showHospitalDetails('${name}'); event.stopPropagation();">${status}</span>
+    </div>
+    <div class="sub">${meta}</div>
+    <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+  </div>`;
+}
+function showHospitalDetails(name){
+
+  const hospitals = {
+    "City Hospital":{
+      status:"Available",
+      beds:"42 beds",
+      icu:"9 ICU beds",
+      ambulances:"4 ambulances",
+      emergency:"24/7 Emergency",
+      location:"Hyderabad"
+    },
+
+    "Govt Hospital":{
+      status:"Limited",
+      beds:"15 beds",
+      icu:"2 ICU beds",
+      ambulances:"1 ambulance",
+      emergency:"24/7 Emergency",
+      location:"Hyderabad"
+    },
+
+    "Emergency Care Center":{
+      status:"Full",
+      beds:"0 beds",
+      icu:"0 ICU beds",
+      ambulances:"0 ambulances",
+      emergency:"Currently Full",
+      location:"Hyderabad"
+    },
+
+    "Apollo Hospital":{
+      status:"Available",
+      beds:"60 beds",
+      icu:"12 ICU beds",
+      ambulances:"4 ambulances",
+      emergency:"24/7 Emergency",
+      location:"Hyderabad"
+    }
+  };
+
+  const h = hospitals[name];
+  if(!h) return;
+
+  const statusClass =
+    h.status === "Available" ? "status-available" :
+    h.status === "Limited" ? "status-limited" :
+    "status-full";
+
+  const modal = document.createElement("div");
+
+  modal.className = "hospital-modal";
+
+  modal.innerHTML = `
+    <div class="hospital-modal-box">
+
+      <div class="hospital-modal-head">
+        <h3>🏥 ${name}</h3>
+        <button class="hospital-close" onclick="this.closest('.hospital-modal').remove()">×</button>
+      </div>
+
+      <div class="hospital-status ${statusClass}">
+        ${h.status}
+      </div>
+
+      <div class="hospital-detail">
+        <span>🛏 Available Beds</span>
+        <b>${h.beds}</b>
+      </div>
+
+      <div class="hospital-detail">
+        <span>❤️ ICU Capacity</span>
+        <b>${h.icu}</b>
+      </div>
+
+      <div class="hospital-detail">
+        <span>🚑 Ambulances</span>
+        <b>${h.ambulances}</b>
+      </div>
+
+      <div class="hospital-detail">
+        <span>🚨 Emergency Service</span>
+        <b>${h.emergency}</b>
+      </div>
+
+      <div class="hospital-detail">
+        <span>📍 Location</span>
+        <b>${h.location}</b>
+      </div>
+
+    </div>
+  `;
+
+  modal.addEventListener("click",function(e){
+    if(e.target === modal){
+      modal.remove();
+    }
+  });
+
+  document.body.appendChild(modal);
+}
+  function shelterCard(name, occ, status, pct){
+    const cls = status === "Available" ? "status-available" : status === "Almost Full" ? "status-limited" : "status-full";
+    return `<div class="info-card">
+      <div class="row"><h4>${name}</h4><span class="status-pill ${cls}">${status}</span></div>
+      <div class="sub">Occupancy: ${occ}</div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+    </div>`;
+  }
+  function riskCard(name, desc, level){
+    const tagClass = level === "Critical" ? "critical" : level === "High" ? "high" : "low";
+    return `<div class="info-card">
+      <div class="row"><h4>${name}</h4><span class="tag ${tagClass}">${level}</span></div>
+      <div class="sub">${desc}</div>
+    </div>`;
+  }
+  function reportCard(title, loc, level, time){
+    const tagClass = level === "Critical" ? "critical" : level === "High" ? "high" : "low";
+    return `<div class="info-card">
+      <div class="row"><h4>${title}</h4><span class="tag ${tagClass}">${level}</span></div>
+      <div class="sub">${loc}</div>
+      <div class="sub">🕒 ${time}</div>
+    </div>`;
+  }
+  function teamCard(name, loc, status){
+    const cls = status === "Available" ? "status-available" : "status-limited";
+    return `<div class="info-card">
+      <div class="row"><h4>${name}</h4><span class="status-pill ${cls}">${status}</span></div>
+      <div class="sub">${loc}</div>
+    </div>`;
+  }
+
+  // Demo coordinates around Hyderabad used for zones, markers and the route
+  const GEO = {
+    fire:     {lat:17.4435, lng:78.3772, label:'Zone B · Fire'},
+    flood:    {lat:17.3850, lng:78.4867, label:'Zone A · Flood'},
+    hospital: {lat:17.4250, lng:78.4550, label:'City Hospital'},
+    shelter:  {lat:17.4400, lng:78.3489, label:'Shelter S-03'},
+    you: {lat:17.4000,lng:78.4600,label:'You'},
+    sos1:     {lat:17.4470, lng:78.3850},
+    sos2:     {lat:17.3900, lng:78.4750}
+  };
+  const ROUTE = [
+    [17.4000,78.4600],[17.3950,78.4200],[17.4100,78.3900],[17.4250,78.3650],[17.4400,78.3489]
+  ];
+  async function loadRoadRoute() {
+
+    const start = [GEO.you.lng, GEO.you.lat];
+    const end = [GEO.shelter.lng, GEO.shelter.lat];
+
+    try {
+
+        const url =
+            `https://router.project-osrm.org/route/v1/driving/` +
+            `${start[0]},${start[1]};${end[0]},${end[1]}` +
+            `?overview=full&geometries=geojson`;
+
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (
+            data.code !== "Ok" ||
+            !data.routes ||
+            data.routes.length === 0
+        ) {
+            throw new Error("Route not found");
+        }
+
+        const route = data.routes[0];
+
+        // Actual distance
+        const distanceKm =
+            (route.distance / 1000).toFixed(1);
+
+        // Actual ETA
+        const durationMin =
+            Math.ceil(route.duration / 60);
+
+        // Update Distance box
+        const distanceElement =
+            document.getElementById("route-distance");
+
+        if (distanceElement) {
+            distanceElement.textContent =
+                distanceKm + " km";
+        }
+
+        // Update ETA box
+        const etaElement =
+            document.getElementById("route-eta");
+
+        if (etaElement) {
+            etaElement.textContent =
+                durationMin + " min";
+        }
+
+        // Update Shelter S-03 map label
+        if (shelterMarker) {
+
+            shelterMarker.setIcon(
+                labelPinIcon(
+                    '#3ddc97',
+                    '⌂',
+                    'Shelter S-03',
+                    distanceKm + ' km'
+                )
+            );
+
+        }
+
+        // Actual road route
+        const routePoints =
+            route.geometry.coordinates.map(point => [
+                point[1],
+                point[0]
+            ]);
+
+        if (mapInstance) {
+
+            // White outer route
+            L.polyline(routePoints, {
+                color: '#ffffff',
+                weight: 8,
+                opacity: 0.9
+            }).addTo(mapInstance);
+
+            // Blue route
+            L.polyline(routePoints, {
+                color: '#4285F4',
+                weight: 5,
+                opacity: 1
+            }).addTo(mapInstance);
+
+            // Fit map to route
+            mapInstance.fitBounds(routePoints, {
+                padding: [40, 40]
+            });
+        }
+
+        console.log(
+            "Actual distance:",
+            distanceKm + " km"
+        );
+
+        console.log(
+            "Actual ETA:",
+            durationMin + " min"
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Route loading failed:",
+            error
+        );
+
+        if (mapInstance) {
+
+            L.polyline(
+                [
+                    [GEO.you.lat, GEO.you.lng],
+                    [GEO.shelter.lat, GEO.shelter.lng]
+                ],
+                {
+                    color: '#4285F4',
+                    weight: 4
+                }
+            ).addTo(mapInstance);
+
+        }
+
+        const distanceElement =
+            document.getElementById("route-distance");
+
+        const etaElement =
+            document.getElementById("route-eta");
+
+        if (distanceElement) {
+            distanceElement.textContent =
+                "Unavailable";
+        }
+
+        if (etaElement) {
+            etaElement.textContent =
+                "Unavailable";
+        }
+
+        if (shelterMarker) {
+
+            shelterMarker.setIcon(
+                labelPinIcon(
+                    '#3ddc97',
+                    '⌂',
+                    'Shelter S-03',
+                    'Unavailable'
+                )
+            );
+
+        }
+    }
+}
+let mapInstance = null;
+let shelterMarker = null;
+let userLocationWatch = null;
+let userMarker = null;
+let hazardLayers = { flood:[], fire:[], quake:[], cyclone:[] };
+  function mapContainerHTML(showRoute){
+    return `
+    <div class="map-filter-bar" id="map-filter-bar">
+      <div class="filter-pill active" data-filter="all" onclick="setMapFilter('all')">⦿ All</div>
+      <div class="filter-pill" data-filter="flood" onclick="setMapFilter('flood')">💧 Flood</div>
+      <div class="filter-pill" data-filter="fire" onclick="setMapFilter('fire')">🔥 Fire</div>
+      <div class="filter-pill" data-filter="earthquake" onclick="setMapFilter('earthquake')">〰️ Earthquake</div>
+      <div class="filter-pill" data-filter="cyclone" onclick="setMapFilter('cyclone')">🌀 Cyclone</div>
+      <div class="filter-pill" data-filter="riskzone" onclick="setMapFilter('riskzone')">⬤ Risk Zone</div>
+    </div>
+    <div class="map-wrap">
+      <div id="leaflet-map" class="leaflet-map-el"></div>
+      <div class="lm-controls-left">
+        <div class="lm-ctrl-group">
+          <div class="lm-ctrl-btn" onclick="mapZoom(1)">+</div>
+          <div class="lm-ctrl-btn" onclick="mapZoom(-1)">−</div>
+        </div>
+        <div class="lm-ctrl-btn" onclick="mapLocate()" title="My location">◎</div>
+        <div class="lm-ctrl-btn" title="Layers">☰</div>
+      </div>
+    </div>
+    <div class="map-legend">
+      <span><span class="legend-dot" style="background:var(--red)"></span>Critical</span>
+      <span><span class="legend-dot" style="background:var(--orange)"></span>High</span>
+      <span><span class="legend-dot" style="background:#e8d24a"></span>Medium</span>
+      <span><span class="legend-dot" style="background:var(--green)"></span>Low</span>
+      ${showRoute ? '<span><span class="legend-dot" style="background:#4285F4"></span>Recommended route</span>' : ''}
+    </div>`;
+  }
+
+  function pinIcon(color, symbol, pulse){
+    return L.divIcon({
+      className: '',
+      html: `<div class="lm-pin" style="background:${color}">${pulse ? `<span class="lm-pulse" style="background:${color}"></span>` : ''}${symbol}</div>`,
+      iconSize: [26,26],
+      iconAnchor: [13,13]
+    });
+  }
+
+  function labelPinIcon(color, symbol, title, subtitle){
+    return L.divIcon({
+      className: '',
+      html: `<div class="lm-label-pin">
+        <div class="lm-label-icon" style="background:${color}">${symbol}</div>
+        <div class="lm-label-text"><b>${title}</b><span>${subtitle}</span></div>
+      </div>`,
+      iconSize: [150, 38],
+      iconAnchor: [19, 19]
+    });
+  }
+
+  function addZoneBlob(color, center, maxRadius, className){
+    const layers = [];
+    const steps = [ [maxRadius, 0.08], [maxRadius*0.68, 0.14], [maxRadius*0.38, 0.22] ];
+    steps.forEach(([radius, opacity]) => {
+      const c = L.circle(center, {
+        radius, color:'transparent', fillColor:color, fillOpacity:opacity, weight:0, className
+      }).addTo(mapInstance);
+      layers.push(c);
+    });
+    return layers;
+  }
+
+  function initLeafletMap(showRoute){
+    if(mapInstance){
+        mapInstance.remove();
+        mapInstance = null;
+    }
+
+    const el = document.getElementById('leaflet-map');
+
+    if(!el || typeof L === 'undefined') return;
+
+    hazardLayers = {
+        flood:[],
+        fire:[],
+        quake:[],
+        cyclone:[]
+    };
+
+    mapInstance = L.map('leaflet-map', {
+        zoomControl:false,
+        attributionControl:true
+    }).setView([17.3850, 78.4867], 12);
+
+   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    attribution: 'Tiles &copy; Esri'
+}).addTo(mapInstance);
+
+    hazardLayers.flood.push(
+        ...addZoneBlob(
+            '#2dd4ec',
+            [GEO.flood.lat, GEO.flood.lng],
+            950,
+            'zone-blob-flood'
+        )
+    );
+
+    hazardLayers.fire.push(
+        ...addZoneBlob(
+            '#ff5470',
+            [GEO.fire.lat, GEO.fire.lng],
+            750,
+            'zone-blob-fire'
+        )
+    );
+
+    if(showRoute){
+    loadRoadRoute();
+}
+   /* hazardLayers.flood.push(
+        L.marker(
+            [GEO.flood.lat,GEO.flood.lng],
+            {
+                icon:labelPinIcon(
+                    '#2dd4ec',
+                    '💧',
+                    'Flood Zone',
+                    '1.2 km'
+                )
+            }
+        ).addTo(mapInstance)
+   );*/
+  const floodMarker = L.marker(
+    [GEO.flood.lat, GEO.flood.lng],
+    {
+        icon: labelPinIcon(
+            '#2dd4ec',
+            '💧',
+            'Flood Zone',
+            '1.2 km'
+        )
+    }
+).addTo(mapInstance);
+
+floodMarker.bindPopup(`
+    <div class="incident-popup">
+        <div class="popup-icon">💧</div>
+        <h3>Flood Emergency</h3>
+        <p><b>Identity:</b> Flood Zone</p>
+        <p><b>Location:</b> Riverside Zone A</p>
+        <p><b>Severity:</b> <span class="popup-critical">HIGH</span></p>
+        <p><b>Status:</b> Water level rising</p>
+        <p><b>Action:</b> Move residents to nearby shelters</p>
+    </div>
+`);
+
+hazardLayers.flood.push(floodMarker);
+
+   const fireMarker = L.marker(
+    [GEO.fire.lat, GEO.fire.lng],
+    {
+        icon: labelPinIcon(
+            '#ff5470',
+            '🔥',
+            'Fire Zone',
+            '0.6 km'
+        )
+    }
+).addTo(mapInstance);
+
+fireMarker.bindPopup(`
+    <div class="incident-popup">
+        <div class="popup-icon">🔥</div>
+        <h3>Fire Emergency</h3>
+        <p><b>Identity:</b> Fire Zone</p>
+        <p><b>Location:</b> Industrial Area, Zone B</p>
+        <p><b>Severity:</b> <span class="popup-critical">CRITICAL</span></p>
+        <p><b>Status:</b> Active fire detected</p>
+        <p><b>Action:</b> Evacuate immediately</p>
+    </div>
+`);
+
+hazardLayers.fire.push(fireMarker);
+    shelterMarker = L.marker(
+    [GEO.shelter.lat,GEO.shelter.lng],
+    {
+        icon:labelPinIcon(
+            '#3ddc97',
+            '⌂',
+            'Shelter S-03',
+            'Calculating...'
+        )
+    }
+).addTo(mapInstance);
+
+    hazardLayers.fire.push(
+        L.marker(
+            [GEO.sos1.lat,GEO.sos1.lng],
+            {
+                icon:pinIcon('#ff5470','❗',true)
+            }
+        ).addTo(mapInstance).bindTooltip('SOS Emergency')
+    );
+
+    hazardLayers.flood.push(
+        L.marker(
+            [GEO.sos2.lat,GEO.sos2.lng],
+            {
+                icon:pinIcon('#ff5470','❗',true)
+            }
+        ).addTo(mapInstance).bindTooltip('SOS Emergency')
+    );
+
+    hazardLayers.quake.push(
+        L.marker(
+            [17.4050,78.3950],
+            {
+                icon:pinIcon('#a855f7','〰️',true)
+            }
+        ).addTo(mapInstance).bindTooltip('Earthquake Risk')
+    );
+
+    hazardLayers.cyclone.push(
+        L.marker(
+            [17.4520,78.4200],
+            {
+                icon:pinIcon('#3ddc97','🌀',false)
+            }
+        ).addTo(mapInstance).bindTooltip('Cyclone Watch')
+    );
+
+    hazardLayers.cyclone.push(
+        L.marker(
+            [17.4300,78.4750],
+            {
+                icon:pinIcon('#3ddc97','🌀',false)
+            }
+        ).addTo(mapInstance).bindTooltip('Cyclone Watch')
+    );
+
+    L.marker(
+        [GEO.hospital.lat,GEO.hospital.lng],
+        {
+            icon:pinIcon('#ff5470','🚑',false)
+        }
+    ).addTo(mapInstance).bindTooltip('City Hospital');
+
+    L.marker(
+        [17.4180,78.4050],
+        {
+            icon:pinIcon('#ff5470','🚑',false)
+        }
+    ).addTo(mapInstance).bindTooltip('Ambulance');
+
+    L.marker(
+        [GEO.you.lat,GEO.you.lng],
+        {
+            icon:pinIcon('#4285F4','●',true)
+        }
+    ).addTo(mapInstance).bindTooltip('Your Location');
+
+    setMapFilter(currentMapFilter,false);
+
+
+    setTimeout(function(){
+        if(mapInstance){
+            mapInstance.invalidateSize();
+        }
+    },300);
+}
+  function setMapFilter(filter, resetView){
+    if (showRoute) {
+    loadRoadRoute();
+}
+    currentMapFilter = filter;
+    document.querySelectorAll('.filter-pill').forEach(p => p.classList.toggle('active', p.dataset.filter === filter));
+    if(!mapInstance) return;
+
+    const show = (arr) => arr.forEach(l => { if(!mapInstance.hasLayer(l)) mapInstance.addLayer(l); });
+    const hide = (arr) => arr.forEach(l => { if(mapInstance.hasLayer(l)) mapInstance.removeLayer(l); });
+
+    const all = [...hazardLayers.flood, ...hazardLayers.fire, ...hazardLayers.quake, ...hazardLayers.cyclone];
+    hide(all);
+
+    if(filter === 'all'){ show(all); }
+    else if(filter === 'flood'){ show(hazardLayers.flood); }
+    else if(filter === 'fire'){ show(hazardLayers.fire); }
+    else if(filter === 'earthquake'){ show(hazardLayers.quake); }
+    else if(filter === 'cyclone'){ show(hazardLayers.cyclone); }
+    else if(filter === 'riskzone'){ show([...hazardLayers.flood, ...hazardLayers.fire]); }
+  }
+
+  function mapZoom(dir){
+    if(!mapInstance) return;
+    if(dir > 0) mapInstance.zoomIn(); else mapInstance.zoomOut();
+  }
+
+  function mapLocate(){
+
+  if(!mapInstance) return;
+
+  if(!navigator.geolocation){
+    alert("Geolocation is not supported by this browser.");
+    return;
+  }
+
+  if(userLocationWatch !== null){
+    navigator.geolocation.clearWatch(userLocationWatch);
+  }
+
+  userLocationWatch = navigator.geolocation.watchPosition(
+
+    (pos) => {
+
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+
+      GEO.you.lat = lat;
+      GEO.you.lng = lng;
+
+      console.log("Live user location:", lat, lng);
+
+      if(userMarker){
+
+        userMarker.setLatLng([lat, lng]);
+
+      }else{
+
+        userMarker = L.marker(
+          [lat, lng],
+          {
+            icon: labelPinIcon(
+              '#4285F4',
+              '●',
+              'You',
+              'Current location'
+            )
+          }
+        ).addTo(mapInstance);
+
+      }
+
+      mapInstance.setView(
+        [lat, lng],
+        15
+      );
+
+      if(typeof loadRoadRoute === "function"){
+        loadRoadRoute();
+      }
+
+    },
+
+    (error) => {
+
+      console.error(
+        "Location error:",
+        error.message
+      );
+
+      alert(
+        "Unable to get your location. Please allow location access."
+      );
+
+    },
+
+    {
+      enableHighAccuracy: true,
+      timeout: 10000,
+      maximumAge: 0
+    }
+
+  );
+
+}
+  function incidentRow(title, sub, color, lat, lng){
+    return `<div class="incident-row">
+      <div class="info">
+        <span class="sw" style="background:${color}"></span>
+        <div>
+          <h4>${title}</h4>
+          <div class="sub">${sub}</div>
+        </div>
+      </div>
+      <button class="locate-btn" onclick="locateOnMap(${lat},${lng})">📍 Locate on map</button>
+    </div>`;
+  }
+
+  function locateOnMap(lat,lng){
+    window.open(`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`, '_blank');
+  }
+
+  function startNavigation(destLat,destLng){
+    const openMaps = (originStr) => {
+      const url = `https://www.google.com/maps/dir/?api=1${originStr}&destination=${destLat},${destLng}&travelmode=walking`;
+      window.open(url, '_blank');
+    };
+    if(navigator.geolocation){
+      navigator.geolocation.getCurrentPosition(
+        (pos) => openMaps(`&origin=${pos.coords.latitude},${pos.coords.longitude}`),
+        () => openMaps('')
+      );
+    } else {
+      openMaps('');
+    }
+  }
+  function getRealUserLocation() {
+
+    if (!navigator.geolocation) {
+        alert("Geolocation is not supported by this browser.");
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+
+        function(position) {
+
+            const lat = position.coords.latitude;
+            const lng = position.coords.longitude;
+
+            GEO.you.lat = lat;
+            GEO.you.lng = lng;
+
+            GEO.you.label = "You";
+
+            console.log("Real user location:", lat, lng);
+
+            if (mapInstance) {
+
+                if (userMarker) {
+                    userMarker.setLatLng([lat, lng]);
+                } else {
+
+                    userMarker = L.marker(
+                        [lat, lng],
+                        {
+                            icon: labelPinIcon(
+                                '#4285F4',
+                                '●',
+                                'You',
+                                'Current location'
+                            )
+                        }
+                    ).addTo(mapInstance);
+
+                }
+
+                mapInstance.setView(
+                    [lat, lng],
+                    14
+                );
+
+            }
+
+        },
+
+        function(error) {
+
+            console.error(
+                "Location error:",
+                error.message
+            );
+
+            alert(
+                "Unable to get your location. Please allow location access."
+            );
+
+        },
+
+        {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 0
+        }
+
+    );
+}
+
+  function showView(key){
+    const v = views[key];
+    if(!v) return;
+    if(mapInstance){ mapInstance.remove(); mapInstance = null; }
+    titleEl.textContent = v.title;
+    subEl.textContent = v.sub;
+    content.innerHTML = v.render();
+    content.style.animation = 'none';
+    void content.offsetWidth;
+    content.style.animation = 'fadeIn .35s ease';
+    buttons.forEach(b => b.classList.toggle('active', b.dataset.view === key));
+    if(key === 'map') initLeafletMap(false);
+    if(key === 'saferoute') initLeafletMap(true);
+  }
+
+  const weatherData = {
+    rain:   { temp:'28°C', label:'Light rain',    meta:'Humidity 82% · Wind 18 km/h · Rainfall (3h) 12mm', note:'Heavy rain expected in next 6 hours' },
+    sunny:  { temp:'34°C', label:'Clear & sunny',  meta:'Humidity 38% · Wind 9 km/h · UV Index: High',       note:'Stay hydrated — high heat expected today' },
+    cloudy: { temp:'30°C', label:'Partly cloudy',  meta:'Humidity 55% · Wind 13 km/h · Visibility 8 km',      note:'Overcast conditions through the evening' }
+  };
+
+  function weatherIconSVG(cond){
+    if(cond === 'sunny'){
+      return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="sunGrad" cx="35%" cy="35%">
+            <stop offset="0%" stop-color="#fff6d8"/>
+            <stop offset="55%" stop-color="#ffcf4d"/>
+            <stop offset="100%" stop-color="#ff9d2f"/>
+          </radialGradient>
+        </defs>
+        <g class="sun-rays" fill="none">
+          <line x1="30" y1="4" x2="30" y2="12"/>
+          <line x1="30" y1="48" x2="30" y2="56"/>
+          <line x1="4" y1="30" x2="12" y2="30"/>
+          <line x1="48" y1="30" x2="56" y2="30"/>
+          <line x1="11" y1="11" x2="16.5" y2="16.5"/>
+          <line x1="43.5" y1="43.5" x2="49" y2="49"/>
+          <line x1="49" y1="11" x2="43.5" y2="16.5"/>
+          <line x1="16.5" y1="43.5" x2="11" y2="49"/>
+        </g>
+        <circle cx="30" cy="30" r="12" fill="url(#sunGrad)" class="sun-core"/>
+      </svg>`;
+    }
+    if(cond === 'cloudy'){
+      return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="30" cy="30" rx="19" ry="11" fill="#c7d3e0" class="cloud-drift"/>
+        <ellipse cx="19" cy="32" rx="10" ry="8" fill="#c7d3e0" class="cloud-drift" style="animation-delay:.5s"/>
+        <ellipse cx="41" cy="32" rx="10" ry="8" fill="#c7d3e0" class="cloud-drift" style="animation-delay:1s"/>
+      </svg>`;
+    }
+    // rain (default)
+    return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="30" cy="22" rx="17" ry="10" fill="#b9c9dc"/>
+      <ellipse cx="20" cy="24" rx="9.5" ry="7.5" fill="#b9c9dc"/>
+      <ellipse cx="40" cy="24" rx="9.5" ry="7.5" fill="#b9c9dc"/>
+      <line x1="19" y1="36" x2="16" y2="46" class="raindrop-line" style="animation-delay:0s"/>
+      <line x1="29" y1="36" x2="26" y2="46" class="raindrop-line" style="animation-delay:.3s"/>
+      <line x1="39" y1="36" x2="36" y2="46" class="raindrop-line" style="animation-delay:.6s"/>
+      <line x1="24" y1="40" x2="21" y2="50" class="raindrop-line" style="animation-delay:.15s"/>
+      <line x1="34" y1="40" x2="31" y2="50" class="raindrop-line" style="animation-delay:.45s"/>
+    </svg>`;
+  }
+
+  function setWeather(cond){
+    const d = weatherData[cond];
+    if(!d) return;
+    document.getElementById('weather-icon-stage').innerHTML = weatherIconSVG(cond);
+    document.getElementById('weather-temp').textContent = d.temp;
+    document.getElementById('weather-label').textContent = d.label;
+    document.getElementById('weather-meta-line').textContent = d.meta;
+    document.getElementById('weather-note').textContent = d.note;
+    document.querySelectorAll('.wt-pill').forEach(p => p.classList.toggle('active', p.dataset.cond === cond));
+  }
+
+  buttons.forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const rect = btn.getBoundingClientRect();
+      const ripple = document.createElement('span');
+      const size = Math.max(rect.width, rect.height);
+      ripple.className = 'ripple';
+      ripple.style.width = ripple.style.height = size + 'px';
+      ripple.style.left = (e.clientX - rect.left - size/2) + 'px';
+      ripple.style.top = (e.clientY - rect.top - size/2) + 'px';
+      btn.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 500);
+
+      showView(btn.dataset.view);
+    });
+  });
+
+  showView('dashboard');
+  setWeather('rain');
+</script>
+
+</body>
+</html>
